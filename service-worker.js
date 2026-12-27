@@ -1,4 +1,4 @@
-const CACHE_NAME = "momentmap-v7";
+const CACHE_NAME = "momentmap-v8";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -33,18 +33,22 @@ self.addEventListener("fetch", event => {
         return;
     }
 
-    event.respondWith(
-        caches.match(event.request)
-            .then(cachedResponse => cachedResponse || fetch(event.request)
-                .then(networkResponse => {
-                    if (networkResponse.ok && new URL(event.request.url).origin === self.location.origin) {
-                        const responseToCache = networkResponse.clone();
-                        caches.open(CACHE_NAME)
-                            .then(cache => cache.put(event.request, responseToCache));
-                    }
+    if (new URL(event.request.url).origin !== self.location.origin) {
+        return;
+    }
 
-                    return networkResponse;
-                })
-            )
+    // Try the network first, so visitors get new versions, and use the saved copy when offline.
+    event.respondWith(
+        fetch(event.request)
+            .then(networkResponse => {
+                if (networkResponse.ok) {
+                    const responseToCache = networkResponse.clone();
+                    event.waitUntil(
+                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, responseToCache))
+                    );
+                }
+                return networkResponse;
+            })
+            .catch(() => caches.match(event.request).then(cached => cached || Response.error()))
     );
 });

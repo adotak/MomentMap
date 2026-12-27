@@ -1,30 +1,51 @@
 // ==================== INITIAL EVENTS (Sample Data) ====================
 // This is an array of objects with predefined events to display initially
+// Their dates are counted from today, so a first visit always shows upcoming events.
+function daysFromToday(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+    ].join("-");
+}
+
 let events = [
     {
-        name: "Tech Conference 2026",
-        date: "2026-07-15",
-        description: "Annual technology conference featuring talks from industry leaders."
+        name: "Networking Meetup",
+        date: daysFromToday(7),
+        description: "Connect with other developers and professionals in the tech industry."
     },
     {
-        name: "Summer Workshop",
-        date: "2026-06-20",
+        name: "Web Development Workshop",
+        date: daysFromToday(21),
         description: "Hands-on workshop covering web development best practices."
     },
     {
-        name: "Networking Meetup",
-        date: "2026-06-10",
-        description: "Connect with other developers and professionals in the tech industry."
+        name: "Tech Conference",
+        date: daysFromToday(45),
+        description: "Annual technology conference featuring talks from industry leaders."
     }
 ];
+
+// Saved data and backup files may be damaged or edited, so only keep entries the app can show.
+function getValidEvents(value) {
+    if (!Array.isArray(value)) {
+        return null;
+    }
+    return value.filter(event =>
+        event !== null && typeof event === "object"
+        && typeof event.name === "string" && event.name.trim() !== ""
+        && typeof event.description === "string"
+        && typeof event.date === "string" && !Number.isNaN(Date.parse(`${event.date}T00:00:00`))
+    );
+}
 
 const savedEvents = localStorage.getItem("eventHorizonEvents");
 if (savedEvents) {
     try {
-        const parsedEvents = JSON.parse(savedEvents);
-        if (Array.isArray(parsedEvents)) {
-            events = parsedEvents;
-        }
+        events = getValidEvents(JSON.parse(savedEvents)) ?? events;
     } catch (error) {
         console.error("Could not load saved events:", error);
     }
@@ -49,6 +70,8 @@ const addEventButton = document.getElementById("addEventButton");
 const cancelEditButton = document.getElementById("cancelEditButton");
 const eventsList = document.getElementById("eventsList");
 const exportEventsButton = document.getElementById("exportEventsButton");
+const importEventsInput = document.getElementById("importEventsInput");
+const importEventsButton = document.getElementById("importEventsButton");
 const backupStatus = document.getElementById("backupStatus");
 const searchInput = document.getElementById("searchInput");
 const warningMessage = document.getElementById("warningMessage");
@@ -113,6 +136,11 @@ const translations = {
         exportEventsButton: "Download event backup",
         backupDownloaded: "Your event backup has been downloaded.",
         backupFailed: "The event backup could not be created. Please try again.",
+        importEventsButton: "Restore from a backup",
+        restoreConfirm: "Replace the events on this device with the ones in the backup?",
+        backupRestored: "Your events have been restored.",
+        restoreFailed: "This file is not a MomentMap backup. Your events were not changed.",
+        deleteConfirm: "Delete this event?",
         noAccessibility: "No accessibility features listed.",
         deleteEvent: "Delete Event",
         shiftDetails: "Volunteer shift",
@@ -177,6 +205,11 @@ const translations = {
         exportEventsButton: "پروگراموں کا بیک اپ ڈاؤن لوڈ کریں",
         backupDownloaded: "آپ کے پروگراموں کا بیک اپ ڈاؤن لوڈ ہو گیا ہے۔",
         backupFailed: "بیک اپ نہیں بن سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+        importEventsButton: "بیک اپ سے بحال کریں",
+        restoreConfirm: "کیا اس ڈیوائس کے پروگرام بیک اپ والے پروگراموں سے بدل دیے جائیں؟",
+        backupRestored: "آپ کے پروگرام بحال ہو گئے ہیں۔",
+        restoreFailed: "یہ مومنٹ میپ کی بیک اپ فائل نہیں ہے۔ آپ کے پروگرام تبدیل نہیں ہوئے۔",
+        deleteConfirm: "کیا یہ پروگرام حذف کر دیا جائے؟",
         noAccessibility: "دستیابی کی سہولیات درج نہیں ہیں۔",
         deleteEvent: "پروگرام حذف کریں",
         shiftDetails: "رضاکاروں کی شفٹ",
@@ -201,7 +234,7 @@ const accessibilityLabels = {
     "prayer-space": { en: "Prayer space", ur: "نماز کی جگہ" }
 };
 
-let currentLanguage = localStorage.getItem("eventHorizonLanguage") || "en";
+let currentLanguage = localStorage.getItem("eventHorizonLanguage") === "ur" ? "ur" : "en";
 
 function getTranslation(key) {
     return translations[currentLanguage][key];
@@ -249,6 +282,7 @@ function applyLanguage() {
     cancelEditButton.textContent = translation.cancelEditButton;
     document.getElementById("eventsHeading").textContent = translation.eventsHeading;
     exportEventsButton.textContent = translation.exportEventsButton;
+    importEventsButton.textContent = translation.importEventsButton;
     document.getElementById("footerText").textContent = translation.footerText;
     document.querySelectorAll("[data-accessibility-label]").forEach(label => {
         const feature = label.dataset.accessibilityLabel;
@@ -298,6 +332,35 @@ function exportEvents() {
             window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
         }
     }
+}
+
+async function importEvents() {
+    const file = importEventsInput.files[0];
+    importEventsInput.value = ""; // so the same file can be chosen again
+    if (!file) {
+        return;
+    }
+
+    let restored = null;
+    try {
+        const backup = JSON.parse(await file.text());
+        restored = backup?.format === "momentmap-backup" ? getValidEvents(backup.events) : null;
+    } catch (error) {
+        console.error("Could not read the backup:", error);
+    }
+    if (!restored) {
+        backupStatus.textContent = getTranslation("restoreFailed");
+        return;
+    }
+    if (!window.confirm(getTranslation("restoreConfirm"))) {
+        return;
+    }
+    events = restored;
+    resetEventForm();
+    sortEventsByDate();
+    saveEvents();
+    searchEvents();
+    backupStatus.textContent = getTranslation("backupRestored");
 }
 
 function registerServiceWorker() {
@@ -400,7 +463,7 @@ function displayEvents(eventsToShow = events) {
         eventCard.className = "event-card";
 
         // Check if the event date is in the past
-        const eventDate = new Date(event.date);
+        const eventDate = new Date(`${event.date}T00:00:00`); // local midnight, not UTC
         const today = new Date();
         today.setHours(0, 0, 0, 0); // Set time to midnight for comparison
 
@@ -513,7 +576,8 @@ function addEvent(e) {
         return;
     }
 
-    if (Boolean(startTime) !== Boolean(endTime) || (startTime && endTime <= startTime)) {
+    const isBadTimeRange = (start, end) => Boolean(start) !== Boolean(end) || (start && end <= start);
+    if (isBadTimeRange(startTime, endTime) || (volunteerShift && isBadTimeRange(volunteerShift.start, volunteerShift.end))) {
         warningMessage.textContent = getTranslation("timeValidation");
         warningMessage.classList.add("show");
         return;
@@ -605,6 +669,9 @@ function sortEventsByDate() {
 // ==================== DELETE EVENT FUNCTION ====================
 // This function removes an event from the list
 function deleteEvent(index) {
+    if (!window.confirm(getTranslation("deleteConfirm"))) {
+        return;
+    }
     if (editingEventIndex === index) {
         resetEventForm();
     } else if (editingEventIndex !== null && editingEventIndex > index) {
@@ -619,8 +686,10 @@ function signUpForShift(index) {
     const nameInput = document.getElementById(`volunteer-name-${index}`);
     const name = nameInput.value.trim();
     if (!name) {
-        warningMessage.textContent = getTranslation("volunteerNameRequired");
-        warningMessage.classList.add("show");
+        // Show the message beside the name box; the form's own warning area may be off screen.
+        nameInput.setCustomValidity(getTranslation("volunteerNameRequired"));
+        nameInput.reportValidity();
+        nameInput.addEventListener("input", () => nameInput.setCustomValidity(""), { once: true });
         return;
     }
 
@@ -638,7 +707,6 @@ function signUpForShift(index) {
 
     signups.push(name);
     event.volunteerShift.signups = signups;
-    warningMessage.classList.remove("show");
     saveEvents();
     searchEvents();
 }
@@ -675,6 +743,8 @@ function searchEvents() {
 eventForm.addEventListener("submit", addEvent);
 cancelEditButton.addEventListener("click", resetEventForm);
 exportEventsButton.addEventListener("click", exportEvents);
+importEventsButton.addEventListener("click", () => importEventsInput.click());
+importEventsInput.addEventListener("change", importEvents);
 
 // When user types in the search box
 searchInput.addEventListener("input", searchEvents);

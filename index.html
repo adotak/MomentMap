@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MomentMap - Event Calendar</title>
     <meta name="theme-color" content="#4f46e5">
+    <meta name="description" content="Plan community events, list their accessibility features and sign up volunteers. Works offline.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -148,6 +150,8 @@
             <h2 id="eventsHeading">Find Accessible Events</h2>
             <div class="backup-controls">
                 <button type="button" class="btn-export" id="exportEventsButton">Download event backup</button>
+                <button type="button" class="btn-export" id="importEventsButton">Restore from a backup</button>
+                <input type="file" id="importEventsInput" accept="application/json,.json" hidden>
                 <p id="backupStatus" role="status" aria-live="polite"></p>
             </div>
             <fieldset class="accessibility-filter">

@@ -1,6 +1,8 @@
-# Event Horizon
+# MomentMap
 
-Event Horizon is a lightweight, offline-first event management web app. It
+**Live:** [adotak.github.io/MomentMap](https://adotak.github.io/MomentMap/)
+
+MomentMap is a lightweight, offline-first event management web app. It
 helps organizers publish community events with accessibility information and
 optional volunteer shifts, while allowing attendees to search and filter the
 event list.
@@ -30,7 +32,8 @@ and descriptions.
   every selected feature to be shown.
 - Sort events chronologically, with the earliest event first.
 - Identify past events with a subdued card style.
-- Download a JSON backup of all events, including accessibility options and volunteer sign-ups.
+- Download a JSON backup of all events, including accessibility options and volunteer sign-ups, and restore it later or on
+  another device.
 - Add an optional volunteer shift with a role, required volunteer count, and
   start/end times.
 - Allow attendees to sign up for open volunteer shift places on the same
@@ -85,7 +88,7 @@ The service worker caches the application shell:
 - `manifest.json`
 - `icon.svg`
 
-It also caches successful same-origin GET requests. To verify offline
+When online, the newest version is always loaded; the saved copy is used when there is no connection. To verify offline
 behavior, open the app once through `localhost`, then enable the browser's
 offline mode and reload the page.
 
@@ -99,7 +102,8 @@ Data is specific to the current browser and device. There is no server-side
 sync, shared event database, authentication, or cross-device backup.
 Use **Download event backup** to save a JSON copy of all events, including
 volunteer sign-ups, outside the browser. Clearing site data removes the saved
-events and language preference; keep downloaded backups somewhere safe.
+events and language preference; keep downloaded backups somewhere safe. Use
+**Restore from a backup** to bring them back.
 
 ## Project structure
 
